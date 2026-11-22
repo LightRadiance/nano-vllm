@@ -16,7 +16,7 @@ class Qwen3Attention(nn.Module):
     def __init__(
         self,
         hidden_size: int,
-        num_heads: int,
+        num_heads: int, ## query head
         num_kv_heads: int,
         max_position: int = 4096 * 32,
         head_dim: int | None = None,
@@ -33,7 +33,7 @@ class Qwen3Attention(nn.Module):
         self.total_num_kv_heads = num_kv_heads
         assert self.total_num_kv_heads % tp_size == 0
         self.num_kv_heads = self.total_num_kv_heads // tp_size
-        self.head_dim = head_dim or hidden_size // self.total_num_heads
+        self.head_dim = head_dim or hidden_size // self.total_num_heads ## head num is determined by num heads
         self.q_size = self.num_heads * self.head_dim
         self.kv_size = self.num_kv_heads * self.head_dim
         self.scaling = self.head_dim ** -0.5
@@ -50,7 +50,7 @@ class Qwen3Attention(nn.Module):
             self.total_num_heads * self.head_dim,
             hidden_size,
             bias=False,
-        )
+        ) ## column -> row -> all_reduce
         if isinstance(rope_scaling, dict):
             rope_theta = rope_scaling.get("rope_theta", rope_theta)
         self.rotary_emb = get_rope(
@@ -74,8 +74,8 @@ class Qwen3Attention(nn.Module):
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
     ) -> torch.Tensor:
-        qkv = self.qkv_proj(hidden_states)
-        q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
+        qkv = self.qkv_proj(hidden_states) ## complete qkv weight(every rank) joined along output dim
+        q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1) 
         q = q.view(-1, self.num_heads, self.head_dim)
         k = k.view(-1, self.num_kv_heads, self.head_dim)
         v = v.view(-1, self.num_kv_heads, self.head_dim)

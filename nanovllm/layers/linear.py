@@ -70,7 +70,7 @@ class ColumnParallelLinear(LinearBase):
         param_data.copy_(loaded_weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return F.linear(x, self.weight, self.bias)
+        return F.linear(x, self.weight, self.bias) ## x @ weight.T
 
 
 class MergedColumnParallelLinear(ColumnParallelLinear):
@@ -81,7 +81,7 @@ class MergedColumnParallelLinear(ColumnParallelLinear):
         output_sizes: list[int],
         bias: bool = False,
     ):
-        self.output_sizes = output_sizes
+        self.output_sizes = output_sizes ## one piece from every output
         super().__init__(input_size, sum(output_sizes), bias)
 
     def weight_loader(self, param: nn.Parameter, loaded_weight: torch.Tensor, loaded_shard_id: int):
@@ -93,7 +93,7 @@ class MergedColumnParallelLinear(ColumnParallelLinear):
         param_data.copy_(loaded_weight)
 
 
-class QKVParallelLinear(ColumnParallelLinear):
+class QKVParallelLinear(ColumnParallelLinear): ## column/output_size parallel, weight
 
     def __init__(
         self,
@@ -128,7 +128,7 @@ class QKVParallelLinear(ColumnParallelLinear):
         param_data.copy_(loaded_weight)
 
 
-class RowParallelLinear(LinearBase):
+class RowParallelLinear(LinearBase): ## row/input_size parallel, weight
 
     def __init__(
         self,

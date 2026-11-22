@@ -47,4 +47,4 @@ class RMSNorm(nn.Module):
         if residual is None:
             return self.rms_forward(x)
         else:
-            return self.add_rms_forward(x, residual)
+            return self.add_rms_forward(x, residual) ## last residual input

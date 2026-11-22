@@ -28,11 +28,11 @@ class RotaryEmbedding(nn.Module):
         assert rotary_dim == head_size
         inv_freq = 1.0 / (base**(torch.arange(0, rotary_dim, 2, dtype=torch.float) / rotary_dim))
         t = torch.arange(max_position_embeddings, dtype=torch.float)
-        freqs = torch.einsum("i,j -> ij", t, inv_freq)
+        freqs = torch.einsum("i,j -> ij", t, inv_freq) 
         cos = freqs.cos()
         sin = freqs.sin()
         cache = torch.cat((cos, sin), dim=-1).unsqueeze_(1)
-        self.register_buffer("cos_sin_cache", cache, persistent=False)
+        self.register_buffer("cos_sin_cache", cache, persistent=False) ## a big table (max_position, 1, rotray_dim)
 
     @torch.compile
     def forward(
@@ -48,7 +48,7 @@ class RotaryEmbedding(nn.Module):
         return query, key
 
 
-@lru_cache(1)
+@lru_cache(1) ## similar to "static"
 def get_rope(
     head_size: int,
     rotary_dim: int,

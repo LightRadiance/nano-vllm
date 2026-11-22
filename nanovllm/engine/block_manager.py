@@ -40,12 +40,12 @@ class BlockManager:
         h.update(np.array(token_ids).tobytes())
         return h.intdigest()
 
-    def _allocate_block(self) -> int:
+    def _allocate_block(self) -> int: ## allocate new blocks
         block_id = self.free_block_ids.popleft()
         block = self.blocks[block_id]
         assert block.ref_count == 0
         if block.hash != -1 and self.hash_to_block_id.get(block.hash) == block_id:
-            del self.hash_to_block_id[block.hash]
+            del self.hash_to_block_id[block.hash] ## delete hash record
         block.reset()
         self.used_block_ids.add(block_id)
         return block_id
@@ -55,27 +55,27 @@ class BlockManager:
         self.used_block_ids.remove(block_id)
         self.free_block_ids.append(block_id)
 
-    def can_allocate(self, seq: Sequence) -> int:
+    def can_allocate(self, seq: Sequence) -> int: ## return cached blocks or -1(no enough free blocks)
         h = -1
         num_cached_blocks = 0
-        num_new_blocks = seq.num_blocks
+        num_new_blocks = seq.num_blocks ## All blocks need
         for i in range(seq.num_blocks - 1):
-            token_ids = seq.block(i)
+            token_ids = seq.block(i) # token ids of relative block
             h = self.compute_hash(token_ids, h)
             block_id = self.hash_to_block_id.get(h, -1)
             if block_id == -1 or self.blocks[block_id].token_ids != token_ids:
-                break
+                break ## until one block can not hit cache block
             num_cached_blocks += 1
             if block_id in self.used_block_ids:
                 num_new_blocks -= 1
         if len(self.free_block_ids) < num_new_blocks:
-            return -1
+            return -1 ## no enough free blocks
         return num_cached_blocks
 
     def allocate(self, seq: Sequence, num_cached_blocks: int):
         assert not seq.block_table
         h = -1
-        for i in range(num_cached_blocks):
+        for i in range(num_cached_blocks): ## update info of cached blocks
             token_ids = seq.block(i)
             h = self.compute_hash(token_ids, h)
             block_id = self.hash_to_block_id[h]
@@ -87,11 +87,11 @@ class BlockManager:
                 self.free_block_ids.remove(block_id)
                 self.used_block_ids.add(block_id)
             seq.block_table.append(block_id)
-        for i in range(num_cached_blocks, seq.num_blocks):
+        for i in range(num_cached_blocks, seq.num_blocks): ## append new blocks
             seq.block_table.append(self._allocate_block())
         seq.num_cached_tokens = num_cached_blocks * self.block_size
 
-    def deallocate(self, seq: Sequence):
+    def deallocate(self, seq: Sequence): ## deallocate block resource
         for block_id in reversed(seq.block_table):
             block = self.blocks[block_id]
             block.ref_count -= 1
@@ -100,10 +100,10 @@ class BlockManager:
         seq.num_cached_tokens = 0
         seq.block_table.clear()
 
-    def can_append(self, seq: Sequence) -> bool:
-        return len(self.free_block_ids) >= (len(seq) % self.block_size == 1)
+    def can_append(self, seq: Sequence) -> bool: ## 恰好 sequence 要一个新 block 来存 cache 时, 看是否有空闲的
+        return len(self.free_block_ids) >= (len(seq) % self.block_size == 1) 
 
-    def may_append(self, seq: Sequence):
+    def may_append(self, seq: Sequence):  
         if len(seq) % self.block_size == 1:
             seq.block_table.append(self._allocate_block())
 
