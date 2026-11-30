@@ -193,3 +193,13 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+
+# Local profiler and benchmark runs
+/results/runs/
+*.ncu-rep
+./*.json
+*.nsys-rep
+.claude
+.codex
+.aws
+.agents

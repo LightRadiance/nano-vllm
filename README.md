@@ -61,6 +61,13 @@ See `bench.py` for benchmark.
 | Nano-vLLM      | 133,966     | 93.41    | 1434.13               |
 
 
+## Profiling tutorials
+
+- [Profiling basics](docs/Tutorial.md)
+- [INT8 LMHead project](docs/Tutorial-Advanced.md)
+
+Run the tutorial commands from the repository root. [Experiment scripts](scripts/), [regression tests](tests/), and [saved results](results/) each have their own directory. New profiling and benchmark runs go under `results/runs/`.
+
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=GeeeekExplorer/nano-vllm&type=Date)](https://www.star-history.com/#GeeeekExplorer/nano-vllm&Date)

@@ -30,6 +30,8 @@ class ModelRunner:
         torch.set_default_device("cuda")
         self.model = Qwen3ForCausalLM(hf_config)
         load_model(self.model, config.model)
+        if config.lm_head_backend == "int8":
+            self.model.lm_head.enable_int8()
         self.sampler = Sampler()
         self.warmup_model()
         self.allocate_kv_cache()
