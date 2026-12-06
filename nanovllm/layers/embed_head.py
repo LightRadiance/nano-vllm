@@ -3,7 +3,7 @@ from torch import nn
 import torch.nn.functional as F
 import torch.distributed as dist
 
-from nanovllm.layers.int8_lm_head import int8_lm_head, pack_lm_head
+from nanovllm.layers.w8a16_lm_head import pack_lm_head, w8a16_lm_head
 from nanovllm.utils.context import get_context
 
 
@@ -53,27 +53,27 @@ class ParallelLMHead(VocabParallelEmbedding):
     ):
         assert not bias
         super().__init__(num_embeddings, embedding_dim)
-        self.register_buffer("int8_weight", None, persistent=False)
-        self.register_buffer("int8_scale", None, persistent=False)
+        self.register_buffer("w8a16_weight", None, persistent=False)
+        self.register_buffer("w8a16_scale", None, persistent=False)
 
-    def enable_int8(self):
+    def enable_w8a16(self):
         if self.tp_size == 1 and self.weight.dtype == torch.bfloat16:
-            self.int8_weight, self.int8_scale = pack_lm_head(self.weight)
+            self.w8a16_weight, self.w8a16_scale = pack_lm_head(self.weight)
 
     def forward(self, x: torch.Tensor):
         context = get_context()
+        packed = self.w8a16_weight
         if context.is_prefill:
             last_indices = context.cu_seqlens_q[1:] - 1 ## last indice of every seq
             x = x[last_indices].contiguous() ## memory contiguous
         elif (
-            self.int8_weight is not None
-            and x.shape == (1, self.int8_weight.size(1))
+            packed is not None
             and x.is_cuda
-            and x.device == self.int8_weight.device
+            and x.device == packed.device
             and x.dtype == torch.bfloat16
-            and x.is_contiguous()
+            and x.shape[1:] == packed.shape[1:]
         ):
-            return int8_lm_head(x, self.int8_weight, self.int8_scale)
+            return w8a16_lm_head(x, packed, self.w8a16_scale)
         logits = F.linear(x, self.weight ) ## (token num, num_embeddings)
         if self.tp_size > 1:
             all_logits = [torch.empty_like(logits) for _ in range(self.tp_size)] if self.tp_rank == 0 else None

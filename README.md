@@ -63,10 +63,13 @@ See `bench.py` for benchmark.
 
 ## Profiling tutorials
 
-- [Profiling basics](docs/Tutorial.md)
-- [INT8 LMHead project](docs/Tutorial-Advanced.md)
+| Tutorial | Scripts |
+| --- | --- |
+| [Profiling basics](docs/Tutorial.md) | [scripts/tutorial/](scripts/tutorial/) |
+| [Reproduce the CUDA Graph and W8A16 LMHead experiments](docs/Tutorial-Advanced.md) | [scripts/tutorial_advanced/](scripts/tutorial_advanced/) and the basic profiling script |
+| [CUDA Graph and W8A16 LMHead across workloads](docs/Tutorial-CUDA-Graph-and-LM-Head-Quantization.md) | [scripts/tutorial_cuda_graph_and_lm_head_quantization/](scripts/tutorial_cuda_graph_and_lm_head_quantization/) |
 
-Run the tutorial commands from the repository root. [Experiment scripts](scripts/), [regression tests](tests/), and [saved results](results/) each have their own directory. New profiling and benchmark runs go under `results/runs/`.
+Run the tutorial commands from the repository root. See [saved results](results/) for the published operator quality data. New runs go under `results/runs/`.
 
 ## Star History
 

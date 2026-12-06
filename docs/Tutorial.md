@@ -4,7 +4,7 @@
 
 ## 0. 跑一个小基线
 
-[练习脚本](../scripts/profile_inference.py)默认使用单卡和 Qwen3-0.6B，固定 **1 条请求、128 个输入 token、16 个输出 token**。脚本先跑一批同形状的请求预热，再采集一次 prefill 和 15 次 decode。
+[练习脚本](../scripts/tutorial/profile_inference.py)默认使用单卡和 Qwen3-0.6B，固定 **1 条请求、128 个输入 token、16 个输出 token**。脚本先跑一批同形状的请求预热，再采集一次 prefill 和 15 次 decode。
 
 在项目根目录运行以下命令。
 
@@ -13,7 +13,7 @@ source .venv/bin/activate
 mkdir -p results/runs
 out=$(mktemp -d "$PWD/results/runs/basics.XXXXXX")
 
-python -m scripts.profile_inference
+python -m scripts.tutorial.profile_inference
 ```
 
 记下 `Prefill` 耗时、`Decode` 平均每步耗时和输出 `tok/s`。模型默认位于 `~/huggingface/Qwen3-0.6B`，可以用 `--model` 指定本地路径。
@@ -24,7 +24,7 @@ python -m scripts.profile_inference
 nsys profile --trace=cuda,nvtx --sample=none --cpuctxsw=none \
   --capture-range=cudaProfilerApi --capture-range-end=stop \
   --cuda-graph-trace=node -o "$out/eager" \
-  python -m scripts.profile_inference --mode cuda
+  python -m scripts.tutorial.profile_inference --mode cuda
 
 nsys stats --report cuda_gpu_kern_sum,cuda_api_sum "$out/eager.nsys-rep"
 ```
@@ -36,7 +36,7 @@ nsys stats --report cuda_gpu_kern_sum,cuda_api_sum "$out/eager.nsys-rep"
 ## 2. PyTorch Profiler · 把时间对应到算子
 
 ```bash
-python -m scripts.profile_inference --mode torch --trace "$out/torch.json"
+python -m scripts.tutorial.profile_inference --mode torch --trace "$out/torch.json"
 ```
 
 终端会分别打印按 **Self CPU** 和 **Self Device** 耗时排序的算子表。用 Perfetto 打开 `torch.json`，定位一个 `decode`，选一个排在前面的算子，查看它的输入形状和关联的 GPU kernel。可以从 `aten::copy_` 或 `aten::linear` 找起，以你的报告为准。练习目标是把第 1 步看到的一段活动，追到具体算子或源码调用。 [PyTorch Profiler 文档](https://docs.pytorch.org/docs/stable/profiler.html) · [Perfetto](https://ui.perfetto.dev/)
@@ -49,7 +49,7 @@ python -m scripts.profile_inference --mode torch --trace "$out/torch.json"
 ncu --profile-from-start off --nvtx --nvtx-include 'decode/' \
   --kernel-name 'regex:store_kvcache_kernel' --launch-count 1 \
   --section LaunchStats --section SpeedOfLight \
-  -o "$out/kv-decode" python -m scripts.profile_inference --mode cuda
+  -o "$out/kv-decode" python -m scripts.tutorial.profile_inference --mode cuda
 
 ncu --import "$out/kv-decode.ncu-rep"
 ```
@@ -60,6 +60,6 @@ ncu --import "$out/kv-decode.ncu-rep"
 
 把第 1 步的报告名改成 `"$out/graph"`，在脚本参数末尾加 `--graph`，重新采集。对比相同位置的 decode step，观察 CPU launch 序列和 GPU 空档有什么变化。这个项目在 decode 中 replay 模型主体，logits 计算和采样仍可在图外观察。 [CUDA Graph 执行路径](../nanovllm/engine/model_runner.py#L198)
 
-最后分别在无 profiler 的情况下跑 `python -m scripts.profile_inference` 和 `python -m scripts.profile_inference --graph`，各跑三次，比较 `Decode ms/step` 的中位数。用 trace 解释变化，用基线量化收益。
+最后分别在无 profiler 的情况下跑 `python -m scripts.tutorial.profile_inference` 和 `python -m scripts.tutorial.profile_inference --graph`，各跑三次，比较 `Decode ms/step` 的中位数。用 trace 解释变化，用基线量化收益。
 
 练习脚本已用项目的真实调度器和模拟模型验证步数、输出 token 计数与 PyTorch trace 标签。GPU 报告需要在可用的 NVIDIA GPU 上采集。

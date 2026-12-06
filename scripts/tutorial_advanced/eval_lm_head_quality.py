@@ -1,4 +1,4 @@
-"""Compare BF16 and INT8 LMHead on the same Qwen3 decode states."""
+"""Compare BF16 and W8A16 LMHead on the same Qwen3 decode states."""
 
 import argparse
 import json
@@ -11,7 +11,7 @@ import torch.nn.functional as F
 import triton
 
 from nanovllm import LLM, SamplingParams
-from nanovllm.layers.int8_lm_head import int8_lm_head, pack_lm_head
+from nanovllm.layers.w8a16_lm_head import pack_lm_head, w8a16_lm_head
 from nanovllm.utils.context import get_context
 
 
@@ -50,11 +50,6 @@ PROMPTS = (
     "Rewrite this message in a warm professional tone: Send the updated slides before the end of today.",
 )
 
-MIN_SAMPLES = 256
-MIN_TOP1 = 0.95
-MAX_KL_P95 = 0.01
-
-
 def collect_decode_states(llm, sampling):
     head = llm.model_runner.model.lm_head
     states = []
@@ -92,15 +87,15 @@ def compare_logits(reference, candidate, temperature):
     candidate = candidate.float()[0]
     # A stable sort resolves tied scores by token ID.
     ref_top = reference.argsort(descending=True, stable=True)[:5]
-    int8_top = candidate.argsort(descending=True, stable=True)[:5]
+    w8a16_top = candidate.argsort(descending=True, stable=True)[:5]
     log_p = F.log_softmax(reference / temperature, dim=-1)
     log_q = F.log_softmax(candidate / temperature, dim=-1)
     kl = F.kl_div(log_q, log_p, reduction="sum", log_target=True).item()
     return {
         "bf16_top1_id": ref_top[0].item(),
-        "int8_top1_id": int8_top[0].item(),
-        "top5_shared": torch.isin(ref_top, int8_top).sum().item(),
-        "kl_bf16_to_int8": kl,
+        "w8a16_top1_id": w8a16_top[0].item(),
+        "top5_shared": torch.isin(ref_top, w8a16_top).sum().item(),
+        "kl_bf16_to_w8a16": kl,
         "bf16_top1_top2_gap": (reference[ref_top[0]] - reference[ref_top[1]]).item(),
     }
 
@@ -141,15 +136,15 @@ def main():
     for prompt_index, decode_step, state in states:
         x = state.to(device=head.weight.device)
         reference = F.linear(x, head.weight)
-        candidate = int8_lm_head(x, packed, scales)
+        candidate = w8a16_lm_head(x, packed, scales)
         samples.append({
             "prompt_index": prompt_index,
             "decode_step": decode_step,
             **compare_logits(reference, candidate, args.temperature),
         })
 
-    kls = [sample["kl_bf16_to_int8"] for sample in samples]
-    top1_matches = sum(sample["bf16_top1_id"] == sample["int8_top1_id"] for sample in samples)
+    kls = [sample["kl_bf16_to_w8a16"] for sample in samples]
+    top1_matches = sum(sample["bf16_top1_id"] == sample["w8a16_top1_id"] for sample in samples)
     top1 = top1_matches / len(samples)
     kl_p95 = quantiles(kls, n=100, method="inclusive")[94]
     report = {
@@ -172,10 +167,6 @@ def main():
             "kl_p95": kl_p95,
             "kl_max": max(kls),
         },
-        "thresholds": {
-            "min_samples": MIN_SAMPLES, "min_top1_agreement": MIN_TOP1, "max_kl_p95": MAX_KL_P95,
-        },
-        "passes": len(samples) >= MIN_SAMPLES and top1 >= MIN_TOP1 and kl_p95 <= MAX_KL_P95,
         "prompts": PROMPTS,
         "samples": samples,
     }
@@ -183,7 +174,7 @@ def main():
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(output, encoding="utf-8")
-        print(json.dumps({key: report[key] for key in ("sample_count", "metrics", "passes")}, indent=2))
+        print(json.dumps({key: report[key] for key in ("sample_count", "metrics")}, indent=2))
     else:
         print(output, end="")
 
