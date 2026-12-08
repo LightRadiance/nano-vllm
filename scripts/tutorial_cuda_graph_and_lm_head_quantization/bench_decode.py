@@ -129,7 +129,7 @@ def main():
         "--lm-head-backend", type=normalize_lm_head_backend, choices=LM_HEAD_BACKENDS, default="bf16",
     )
     parser.add_argument("--warmup", type=int, default=2)
-    parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--profile", action="store_true", help="Capture one run under Nsight Systems")
     args = parser.parse_args()
     if min(args.warmup, args.repeats) < 1:

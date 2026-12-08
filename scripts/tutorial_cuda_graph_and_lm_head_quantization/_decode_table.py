@@ -101,7 +101,7 @@ def render_table(
     rows, columns, *, title, subtitle, notes, output,
     row_heading="负载", speedup_heading=("Decode 加速比", "按 P50"),
 ):
-    """Draw rows of (label, detail, paired values, speedup)."""
+    """Draw rows of (label, detail, cells, speedup) with single or paired values."""
     try:
         from PIL import Image, ImageDraw, ImageFont
     except ImportError as error:
@@ -118,16 +118,20 @@ def render_table(
     def width(value, size, bold=False):
         return font(size, bold).getlength(value) / scale
 
+    def cell_width(value):
+        if isinstance(value, str):
+            return ceil(width(value, 28, True)) + 32
+        first, second = value
+        number_width = max(width(first, 26), width(second, 26, True))
+        return 2 * ceil(number_width + 23)
+
     margin, table_top, header_height, row_height = 48, 144, 72, 64
     label_width = max(width(name, 23, True) for name, _, _, _ in rows)
     detail_width = max(width(detail, 17) for _, detail, _, _ in rows)
     widths = [max(224, ceil(max(label_width, detail_width)) + 32)]
     for column, (heading, _, minimum) in enumerate(columns):
-        number_width = max(
-            max(width(values[column][0], 26), width(values[column][1], 26, True))
-            for _, _, values, _ in rows
-        )
-        widths.append(max(minimum, ceil(width(heading, 23, True)) + 28, 2 * ceil(number_width + 23)))
+        value_width = max(cell_width(values[column]) for _, _, values, _ in rows)
+        widths.append(max(minimum, ceil(width(heading, 23, True)) + 28, value_width))
     widths.append(max(200, ceil(max(width(row[3], 28, True) for row in rows)) + 32))
 
     edges = [margin]
@@ -167,7 +171,11 @@ def render_table(
         text(margin + 16, mid - 10 if detail else mid, workload, 23, bold=True)
         if detail:
             text(margin + 16, mid + 16, detail, 17, muted)
-        for x, (first, second) in zip(centers[1:-1], values):
+        for x, value in zip(centers[1:-1], values):
+            if isinstance(value, str):
+                text(x, mid, value, 28, accent, bold=True, anchor="mm")
+                continue
+            first, second = value
             text(x - 17, mid, first, 26, anchor="rm")
             text(x, mid, "→", 19, muted, anchor="mm")
             text(x + 17, mid, second, 26, accent, bold=True)

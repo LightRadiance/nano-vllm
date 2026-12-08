@@ -49,7 +49,7 @@ def measure(calls, stream, iters, repeats):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", type=Path, default=Path.home() / "huggingface/Qwen3-0.6B")
-    parser.add_argument("--batch", type=int, help="Positive batch size. The default sweep covers 1, 4 and 8.")
+    parser.add_argument("--batch", type=int, help="Positive batch size. The default sweep covers 1, 4, 8, 16, 32, 64")
     parser.add_argument(
         "--lm-head-backend", type=normalize_lm_head_backend, choices=LM_HEAD_BACKENDS,
         help="Time a single backend. The default compares both.",
